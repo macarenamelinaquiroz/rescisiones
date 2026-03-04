@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seguimiento Rescisiones</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0f0f13; --surface:#17171d; --surface2:#1e1e27;
+  --border:rgba(255,255,255,0.08); --text:#e8e6df; --muted:#6b6b7a;
+  --gold:#c9a84c;
+  --s1:#5c8fe0; --s2:#c9a84c; --s3:#a06cd5; --s4:#5cb88a; --s5:#e07b5c;
+  --red:#e05c5c;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'IBM Plex Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; font-size:14px; }
+
+/* ── TOPBAR ── */
+.topbar { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.6rem; border-bottom:1px solid var(--border); background:var(--surface); position:sticky; top:0; z-index:10; }
+.logo { font-family:'Cormorant Garamond',serif; font-size:1.25rem; font-weight:700; color:var(--gold); }
+.logo span { color:var(--text); font-weight:400; }
+.topbar-btns { display:flex; gap:0.5rem; }
+
+/* ── BUTTONS ── */
+.btn { padding:0.45rem 1rem; border-radius:6px; font-family:'IBM Plex Sans',sans-serif; font-size:0.8rem; font-weight:500; cursor:pointer; border:none; transition:background 0.15s; }
+.btn-gold { background:var(--gold); color:#000; }
+.btn-gold:hover { background:#d4b055; }
+.btn-ghost { background:transparent; color:var(--muted); border:1px solid var(--border); }
+.btn-ghost:hover { color:var(--text); border-color:rgba(255,255,255,0.2); }
+.btn-red { background:rgba(224,92,92,0.15); color:var(--red); border:1px solid rgba(224,92,92,0.3); }
+.btn-red:hover { background:rgba(224,92,92,0.25); }
+.btn-blue { background:#0078d4; color:#fff; border:none; }
+.btn-blue:hover { background:#006cbd; }
+.btn-sm { padding:0.3rem 0.7rem; font-size:0.73rem; }
+
+/* ── STAGE BAR ── */
+.stage-bar { display:grid; grid-template-columns:repeat(5,1fr); background:var(--surface); border-bottom:1px solid var(--border); }
+.stage-stat { padding:0.9rem 1rem; border-right:1px solid var(--border); }
+.stage-stat:last-child { border-right:none; }
+.stage-dot { width:8px; height:8px; border-radius:50%; margin-bottom:0.35rem; }
+.stage-label { font-size:0.62rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin-bottom:0.2rem; }
+.stage-count { font-family:'Cormorant Garamond',serif; font-size:1.6rem; font-weight:700; line-height:1; }
+
+/* ── VIEWS ── */
+.view-tabs { display:flex; background:var(--surface); border-bottom:1px solid var(--border); padding:0 1.6rem; }
+.view-tab { padding:0.75rem 1rem; font-size:0.8rem; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; transition:all 0.15s; }
+.view-tab:hover { color:var(--text); }
+.view-tab.active { color:var(--gold); border-bottom-color:var(--gold); }
+
+/* ── KANBAN ── */
+.kanban { display:grid; grid-template-columns:repeat(5,1fr); min-height:calc(100vh - 170px); border-top:1px solid var(--border); }
+.k-col { border-right:1px solid var(--border); display:flex; flex-direction:column; }
+.k-col:last-child { border-right:none; }
+.k-col-head { padding:0.85rem 1rem; border-bottom:1px solid var(--border); background:var(--bg); position:sticky; top:57px; z-index:5; }
+.k-col-title { display:flex; align-items:center; gap:0.4rem; font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:0.07em; }
+.k-col-pip { width:8px; height:8px; border-radius:2px; flex-shrink:0; }
+.k-col-count { font-size:0.65rem; color:var(--muted); margin-top:0.15rem; }
+.k-cards { padding:0.7rem; display:flex; flex-direction:column; gap:0.5rem; flex:1; }
+.k-empty { padding:1.5rem; text-align:center; color:var(--muted); font-size:0.78rem; }
+
+/* ── CARD ── */
+.card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:0.85rem; cursor:pointer; transition:border-color 0.15s, transform 0.15s; position:relative; overflow:hidden; }
+.card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; }
+.card:hover { border-color:rgba(255,255,255,0.18); transform:translateY(-1px); }
+.card.alert-card { border-color:var(--red); }
+.card-id { font-size:0.62rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:0.2rem; }
+.card-name { font-weight:600; font-size:0.84rem; margin-bottom:0.15rem; line-height:1.3; }
+.card-resp { font-size:0.7rem; color:var(--muted); margin-bottom:0.6rem; }
+.card-footer { display:flex; align-items:center; justify-content:space-between; gap:0.3rem; flex-wrap:wrap; }
+.days-badge { font-size:0.65rem; padding:0.15rem 0.45rem; border-radius:3px; font-weight:600; }
+.d-ok { background:rgba(92,184,138,0.15); color:#5cb88a; }
+.d-warn { background:rgba(224,159,92,0.15); color:#e09f5c; }
+.d-alert { background:rgba(224,92,92,0.15); color:var(--red); }
+.alert-tag { font-size:0.62rem; color:var(--red); }
+.card-actions { margin-top:0.6rem; display:flex; flex-direction:column; gap:0.3rem; }
+.card-btn { width:100%; padding:0.32rem 0; background:transparent; border:1px dashed var(--border); border-radius:4px; color:var(--muted); font-size:0.68rem; cursor:pointer; transition:all 0.15s; font-family:'IBM Plex Sans',sans-serif; }
+.card-btn:hover { border-color:var(--gold); color:var(--gold); background:rgba(201,168,76,0.08); }
+.card-btn.back:hover { border-color:#888; color:#ccc; }
+
+/* ── LIST VIEW ── */
+.list-wrap { display:none; }
+.list-wrap.active { display:block; }
+.kanban-wrap.hidden { display:none; }
+.list-table { width:100%; border-collapse:collapse; }
+.list-table th { text-align:left; padding:0.75rem 1.2rem; font-size:0.63rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); border-bottom:1px solid var(--border); background:var(--surface); position:sticky; top:57px; }
+.list-table td { padding:0.75rem 1.2rem; border-bottom:1px solid var(--border); font-size:0.83rem; }
+.list-table tr:hover td { background:var(--surface); cursor:pointer; }
+.stage-pill { display:inline-flex; align-items:center; gap:0.3rem; padding:0.18rem 0.55rem; border-radius:3px; font-size:0.7rem; font-weight:500; }
+
+/* ── MODAL SYSTEM ── */
+/* key: use visibility+pointer-events, NOT opacity transitions on the overlay */
+.modal-wrap {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.78);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.modal-wrap.open { display: flex; }
+.modal-box {
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.8rem;
+}
+.modal-box h2 { font-family:'Cormorant Garamond',serif; font-size:1.4rem; margin-bottom:1.2rem; }
+.form-group { margin-bottom:0.9rem; }
+.form-group label { display:block; font-size:0.7rem; color:var(--muted); margin-bottom:0.3rem; text-transform:uppercase; letter-spacing:0.05em; }
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width:100%; background:var(--surface2); border:1px solid var(--border);
+  border-radius:6px; padding:0.55rem 0.85rem; color:var(--text);
+  font-family:'IBM Plex Sans',sans-serif; font-size:0.86rem; outline:none;
+}
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus { border-color:var(--gold); }
+.form-group textarea { resize:vertical; min-height:60px; }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; }
+.modal-actions { display:flex; gap:0.6rem; justify-content:flex-end; margin-top:1.4rem; }
+.section-lbl { font-size:0.63rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin:1rem 0 0.5rem; }
+
+/* ── SIDE PANEL ── */
+.panel-wrap {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+}
+.panel-wrap.open { display: block; }
+.panel-backdrop { position:absolute; inset:0; background:rgba(0,0,0,0.55); }
+.panel-box { position:absolute; right:0; top:0; bottom:0; width:420px; background:var(--surface); border-left:1px solid var(--border); overflow-y:auto; padding:1.4rem; }
+.panel-close { float:right; background:none; border:none; color:var(--muted); font-size:1.1rem; cursor:pointer; line-height:1; margin-top:-0.1rem; }
+.pipeline-track { margin:1rem 0; }
+.p-step { display:flex; gap:0.65rem; padding:0.6rem 0; border-bottom:1px solid var(--border); align-items:center; }
+.p-step:last-child { border-bottom:none; }
+.p-circle { width:24px; height:24px; border-radius:50%; border:2px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:0.65rem; font-weight:700; flex-shrink:0; color:var(--muted); }
+.p-circle.done { border-color:#5cb88a; color:#5cb88a; background:rgba(92,184,138,0.12); }
+.p-circle.current { border-color:var(--gold); color:var(--gold); background:rgba(201,168,76,0.12); }
+.p-name { font-size:0.82rem; font-weight:500; }
+.p-sub { font-size:0.68rem; color:var(--muted); }
+.p-date { font-size:0.65rem; color:var(--muted); margin-left:auto; white-space:nowrap; }
+.next-box { background:rgba(201,168,76,0.1); border:1px solid rgba(201,168,76,0.22); border-radius:7px; padding:0.9rem; margin:1rem 0; }
+.next-lbl { font-size:0.62rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--gold); margin-bottom:0.3rem; }
+.info-grid { display:grid; grid-template-columns:1fr 1fr; gap:0.65rem; margin-bottom:1rem; }
+.info-item label { display:block; font-size:0.62rem; color:var(--muted); margin-bottom:0.15rem; }
+.info-item span { font-size:0.82rem; font-weight:500; }
+.panel-btns { display:flex; gap:0.4rem; flex-wrap:wrap; margin-top:1rem; }
+
+/* ── MAIL PREVIEW ── */
+.mail-pre { background:var(--surface2); border:1px solid var(--border); border-radius:7px; padding:1.1rem; margin:0.8rem 0; font-size:0.82rem; line-height:1.75; color:#ccc; white-space:pre-wrap; font-family:'IBM Plex Sans',sans-serif; }
+.outlook-note { background:rgba(0,120,212,0.1); border:1px solid rgba(0,120,212,0.28); border-radius:7px; padding:0.8rem; font-size:0.8rem; color:#7bbfff; line-height:1.55; margin-bottom:0.9rem; }
+.rec-row { display:flex; align-items:center; gap:0.5rem; padding:0.45rem 0; border-bottom:1px solid var(--border); font-size:0.8rem; }
+.rec-row:last-child { border-bottom:none; }
+.rec-row input[type=checkbox] { accent-color:var(--gold); width:14px; height:14px; cursor:pointer; flex-shrink:0; }
+
+/* ── TOAST ── */
+.toast { display:none; position:fixed; bottom:1.5rem; right:1.5rem; z-index:2000; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:0.85rem 1.1rem; font-size:0.84rem; gap:0.5rem; align-items:center; max-width:320px; pointer-events:none; }
+.toast.show { display:flex; }
+
+/* ── MISC ── */
+.alert-banner { background:rgba(224,92,92,0.1); border:1px solid rgba(224,92,92,0.3); border-radius:6px; padding:0.55rem 0.8rem; font-size:0.78rem; color:var(--red); margin-bottom:0.8rem; }
+
+@media(max-width:900px){ .kanban{grid-template-columns:repeat(3,1fr);} .stage-bar{grid-template-columns:repeat(3,1fr);} }
+@media(max-width:600px){ .kanban{grid-template-columns:1fr 1fr;} .stage-bar{grid-template-columns:1fr 1fr;} .panel-box{width:100%;} }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">Seguimiento <span>Rescisiones</span></div>
+  <div class="topbar-btns">
+    <button class="btn btn-ghost" id="btn-alertas">⚙ Alertas</button>
+    <button class="btn btn-gold" id="btn-nuevo">+ Nuevo caso</button>
+  </div>
+</div>
+
+<!-- STAGE BAR -->
+<div class="stage-bar">
+  <div class="stage-stat"><div class="stage-dot" style="background:var(--s1)"></div><div class="stage-label">Envío carátula</div><div class="stage-count" style="color:var(--s1)" id="cnt1">0</div></div>
+  <div class="stage-stat"><div class="stage-dot" style="background:var(--s2)"></div><div class="stage-label">Aprob. cobranzas</div><div class="stage-count" style="color:var(--s2)" id="cnt2">0</div></div>
+  <div class="stage-stat"><div class="stage-dot" style="background:var(--s3)"></div><div class="stage-label">Legales · Doc.</div><div class="stage-count" style="color:var(--s3)" id="cnt3">0</div></div>
+  <div class="stage-stat"><div class="stage-dot" style="background:var(--s4)"></div><div class="stage-label">Firma empresario</div><div class="stage-count" style="color:var(--s4)" id="cnt4">0</div></div>
+  <div class="stage-stat"><div class="stage-dot" style="background:var(--s5)"></div><div class="stage-label">Aprob. sistema</div><div class="stage-count" style="color:var(--s5)" id="cnt5">0</div></div>
+</div>
+
+<!-- VIEW TABS -->
+<div class="view-tabs">
+  <div class="view-tab active" id="tab-kanban">⊞ Kanban</div>
+  <div class="view-tab" id="tab-lista">≡ Lista</div>
+</div>
+
+<!-- KANBAN -->
+<div class="kanban-wrap" id="kanban-wrap">
+  <div class="kanban">
+    <div class="k-col" id="col1">
+      <div class="k-col-head"><div class="k-col-title"><div class="k-col-pip" style="background:var(--s1)"></div>1 · Envío carátula</div><div class="k-col-count" id="kcnt1"></div></div>
+      <div class="k-cards" id="kcards1"></div>
+    </div>
+    <div class="k-col" id="col2">
+      <div class="k-col-head"><div class="k-col-title"><div class="k-col-pip" style="background:var(--s2)"></div>2 · Aprob. cobranzas</div><div class="k-col-count" id="kcnt2"></div></div>
+      <div class="k-cards" id="kcards2"></div>
+    </div>
+    <div class="k-col" id="col3">
+      <div class="k-col-head"><div class="k-col-title"><div class="k-col-pip" style="background:var(--s3)"></div>3 · Legales · Doc.</div><div class="k-col-count" id="kcnt3"></div></div>
+      <div class="k-cards" id="kcards3"></div>
+    </div>
+    <div class="k-col" id="col4">
+      <div class="k-col-head"><div class="k-col-title"><div class="k-col-pip" style="background:var(--s4)"></div>4 · Firma empresario</div><div class="k-col-count" id="kcnt4"></div></div>
+      <div class="k-cards" id="kcards4"></div>
+    </div>
+    <div class="k-col" id="col5">
+      <div class="k-col-head"><div class="k-col-title"><div class="k-col-pip" style="background:var(--s5)"></div>5 · Aprob. sistema</div><div class="k-col-count" id="kcnt5"></div></div>
+      <div class="k-cards" id="kcards5"></div>
+    </div>
+  </div>
+</div>
+
+<!-- LIST -->
+<div class="list-wrap" id="list-wrap">
+  <table class="list-table">
+    <thead><tr><th>ID</th><th>Cliente</th><th>Shopping</th><th>Estadio</th><th>Días en estadio</th><th>Estado</th></tr></thead>
+    <tbody id="list-body"></tbody>
+  </table>
+</div>
+
+<!-- ═══ MODALS ═══ -->
+
+<!-- NUEVO CASO -->
+<div class="modal-wrap" id="modal-nuevo">
+  <div class="modal-box">
+    <h2>Nuevo caso</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Cliente</label><input type="text" id="n-cliente" placeholder="Nombre / Razón social"></div>
+      <div class="form-group"><label>Shopping</label><input type="text" id="n-shopping" placeholder="Nombre del shopping"></div>
+    </div>
+    <div class="form-group"><label>Nombre de cadena de emails <span style="color:var(--gold);font-size:0.68rem">(será el asunto fijo de todos los mails)</span></label><input type="text" id="n-cadena" placeholder="Ej: Rescisión López - Shopping Norte"></div>
+    <div class="form-group"><label>Observaciones</label><textarea id="n-obs" placeholder="Escribí acá cualquier detalle relevante del caso..." style="min-height:80px"></textarea></div>
+    <div class="section-lbl">📧 Emails para notificaciones</div>
+    <div class="form-group"><label>Cliente / contacto</label><input type="email" id="n-ec" placeholder="cliente@empresa.com"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Cobranzas</label><input type="email" id="n-ecobr" placeholder="cobranzas@estudio.com"></div>
+      <div class="form-group"><label>Área legal</label><input type="email" id="n-egal" placeholder="legales@estudio.com"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Empresario</label><input type="email" id="n-eemp" placeholder="gerencia@empresa.com"></div>
+      <div class="form-group"><label>Sistema</label><input type="email" id="n-esis" placeholder="sistemas@empresa.com"></div>
+    </div>
+    <div class="form-group"><label>Comercial a cargo (email)</label><input type="email" id="n-ecomercial" placeholder="comercial@empresa.com"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-cancelar-nuevo">Cancelar</button>
+      <button class="btn btn-gold" id="btn-guardar-nuevo">Crear caso →</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDITAR CASO -->
+<div class="modal-wrap" id="modal-editar">
+  <div class="modal-box">
+    <h2>✏ Editar caso</h2>
+    <input type="hidden" id="e-id">
+    <div class="form-row">
+      <div class="form-group"><label>Cliente</label><input type="text" id="e-cliente"></div>
+      <div class="form-group"><label>Shopping</label><input type="text" id="e-shopping"></div>
+    </div>
+    <div class="form-group"><label>Nombre de cadena de emails <span style="color:var(--gold);font-size:0.68rem">(asunto fijo de todos los mails)</span></label><input type="text" id="e-cadena"></div>
+    <div class="form-group"><label>Observaciones</label><textarea id="e-obs" style="min-height:80px"></textarea></div>
+    <div class="section-lbl">📧 Emails</div>
+    <div class="form-group"><label>Cliente / contacto</label><input type="email" id="e-ec"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Cobranzas</label><input type="email" id="e-ecobr"></div>
+      <div class="form-group"><label>Área legal</label><input type="email" id="e-egal"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Empresario</label><input type="email" id="e-eemp"></div>
+      <div class="form-group"><label>Sistema</label><input type="email" id="e-esis"></div>
+    </div>
+    <div class="form-group"><label>Comercial a cargo (email)</label><input type="email" id="e-ecomercial"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-cancelar-editar">Cancelar</button>
+      <button class="btn btn-gold" id="btn-guardar-editar">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIG ALERTAS -->
+<div class="modal-wrap" id="modal-alertas">
+  <div class="modal-box">
+    <h2>⚙ Configuración de alertas</h2>
+    <p style="color:var(--muted);font-size:0.83rem;margin-bottom:1.1rem;line-height:1.6">Días sin movimiento que activan la alerta roja en cada estadio.</p>
+    <div class="form-row">
+      <div class="form-group"><label>Estadio 1 · Envío carátula</label><input type="number" id="cfg1" value="3" min="1"></div>
+      <div class="form-group"><label>Estadio 2 · Aprob. cobranzas</label><input type="number" id="cfg2" value="5" min="1"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Estadio 3 · Legales doc.</label><input type="number" id="cfg3" value="7" min="1"></div>
+      <div class="form-group"><label>Estadio 4 · Firma empresario</label><input type="number" id="cfg4" value="5" min="1"></div>
+    </div>
+    <div class="form-group"><label>Estadio 5 · Aprob. sistema</label><input type="number" id="cfg5" value="3" min="1"></div>
+    <div class="form-group" style="margin-top:0.5rem"><label>Tu email (remitente)</label><input type="email" id="cfg-from" placeholder="vos@estudio.com.ar"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-cancelar-alertas">Cancelar</button>
+      <button class="btn btn-gold" id="btn-guardar-alertas">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ENVIAR MAIL -->
+<div class="modal-wrap" id="modal-mail">
+  <div class="modal-box">
+    <h2>✉ Enviar notificación por Outlook</h2>
+    <div class="outlook-note">📬 Al confirmar se abre <strong>Outlook Web</strong> en una nueva pestaña con el mail pre-cargado. Solo hacés clic en Enviar desde tu casilla.</div>
+    <div class="section-lbl">Vista previa</div>
+    <div class="mail-pre" id="mail-preview-text"></div>
+    <div class="section-lbl">Destinatarios</div>
+    <div id="mail-recipients"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-cancelar-mail">Cancelar</button>
+      <button class="btn btn-blue" id="btn-abrir-outlook">📬 Abrir en Outlook</button>
+    </div>
+  </div>
+</div>
+
+<!-- SIDE PANEL -->
+<div class="panel-wrap" id="side-panel">
+  <div class="panel-backdrop" id="panel-backdrop"></div>
+  <div class="panel-box">
+    <button class="panel-close" id="panel-close">✕</button>
+    <div id="panel-content"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"><span id="toast-text"></span></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════
+let cases = [];
+let nextNum = 1;
+let cfg = { d:[3,5,7,5,3], from:'' };
+let mailPending = null; // { caseId, isAdvance }
+
+const STAGES = [
+  { n:1, label:'Envío de carátula',      resp:'Estudio jurídico',      color:'var(--s1)' },
+  { n:2, label:'Aprobación cobranzas',   resp:'Resp. cobranzas',       color:'var(--s2)' },
+  { n:3, label:'Legales · Armar doc.',   resp:'Área legal',            color:'var(--s3)' },
+  { n:4, label:'Firma del empresario',   resp:'Empresario / firmante', color:'var(--s4)' },
+  { n:5, label:'Aprobación en sistema',  resp:'Resp. sistemas',        color:'var(--s5)' },
+];
+
+function dAgo(n){ const d=new Date(); d.setDate(d.getDate()-n); return d.toISOString(); }
+function dSince(iso){ 
+  if(!iso) return 0;
+  const d = Math.floor((Date.now()-new Date(iso))/864e5);
+  return isNaN(d) ? 0 : d;
+}
+function thr(stage){ return cfg.d[stage-1]; }
+function isAlert(c){ return dSince(c.stageDate) >= thr(c.stage); }
+function daysCls(c){ const d=dSince(c.stageDate),t=thr(c.stage); return d<t*0.5?'d-ok':d<t?'d-warn':'d-alert'; }
+
+// ═══════════════════════════════════════════════════
+// MODAL HELPERS
+// ═══════════════════════════════════════════════════
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function openPanel(){ document.getElementById('side-panel').classList.add('open'); }
+function closePanel(){ document.getElementById('side-panel').classList.remove('open'); }
+
+// ═══════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════
+function render(){
+  for(let i=1;i<=5;i++){
+    const n=cases.filter(c=>c.stage===i).length;
+    document.getElementById('cnt'+i).textContent=n;
+    document.getElementById('kcnt'+i).textContent=n+' caso'+(n!==1?'s':'');
+    const sorted=cases.filter(c=>c.stage===i).sort((a,b)=>isAlert(b)-isAlert(a));
+    document.getElementById('kcards'+i).innerHTML = sorted.length
+      ? sorted.map(cardHTML).join('')
+      : '<div class="k-empty">Sin casos</div>';
+  }
+  // list
+  document.getElementById('list-body').innerHTML = cases.map(c=>{
+    const s=STAGES[c.stage-1]; const d=dSince(c.stageDate);
+    return `<tr data-id="${c.id}">
+      <td style="color:var(--muted)">${c.id}</td>
+      <td style="font-weight:500">${c.cliente}</td>
+      <td style="color:var(--muted)">${c.shopping||'—'}</td>
+      <td><span class="stage-pill" style="border:1px solid ${s.color};color:${s.color}">● ${c.stage}. ${s.label}</span></td>
+      <td><span class="days-badge ${daysCls(c)}">${d}d</span></td>
+      <td>${isAlert(c)?'<span style="color:var(--red);font-size:0.75rem">⚠ Alerta</span>':'<span style="color:var(--muted)">—</span>'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function cardHTML(c){
+  const d=dSince(c.stageDate);
+  const s=STAGES[c.stage-1];
+  return `<div class="card ${isAlert(c)?'alert-card':''}" style="border-left:3px solid ${s.color}" data-id="${c.id}">
+    <div class="card-id">${c.id}${c.shopping?' · '+c.shopping:''}</div>
+    <div class="card-name">${c.cliente}</div>
+    <div class="card-footer">
+      <span class="days-badge ${daysCls(c)}">${d}d en estadio</span>
+      ${isAlert(c)?'<span class="alert-tag">⚠ Alerta</span>':''}
+    </div>
+    <div class="card-actions">
+      ${c.stage<5?`<button class="card-btn advance" data-id="${c.id}">Avanzar al estadio ${c.stage+1} →</button>`:''}
+      ${c.stage>1?`<button class="card-btn back" data-id="${c.id}">← Retroceder al estadio ${c.stage-1}</button>`:''}
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// EVENT DELEGATION — cards
+// ═══════════════════════════════════════════════════
+document.getElementById('kanban-wrap').addEventListener('click', function(e){
+  const advBtn = e.target.closest('.card-btn.advance');
+  const backBtn = e.target.closest('.card-btn.back');
+  const card    = e.target.closest('.card');
+
+  if(advBtn){ e.stopPropagation(); prepMailAdvance(advBtn.dataset.id); return; }
+  if(backBtn){ e.stopPropagation(); doRetroceder(backBtn.dataset.id); return; }
+  if(card){ openCasePanel(card.dataset.id); }
+});
+
+document.getElementById('list-body').addEventListener('click', function(e){
+  const row = e.target.closest('tr[data-id]');
+  if(row) openCasePanel(row.dataset.id);
+});
+
+// ═══════════════════════════════════════════════════
+// SIDE PANEL
+// ═══════════════════════════════════════════════════
+function openCasePanel(id){
+  const c = cases.find(x=>x.id===id);
+  if(!c) return;
+  const d = dSince(c.stageDate), t = thr(c.stage);
+  document.getElementById('panel-content').innerHTML = `
+    <div style="margin-bottom:1rem">
+      <div style="font-size:0.62rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--muted);margin-bottom:0.25rem">${c.id} · ${c.tipo}</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:700;line-height:1.2;margin-bottom:0.5rem">${c.cliente}</div>
+      ${isAlert(c)?`<div class="alert-banner">⚠ ${d} días sin movimiento (límite: ${t}d)</div>`:''}
+    </div>
+
+    <div class="section-lbl">Seguimiento · 5 estadios</div>
+    <div class="pipeline-track">
+      ${STAGES.map(s=>{
+        const done=c.stage>s.n, cur=c.stage===s.n;
+        const hist=c.history.find(h=>h.stage===s.n);
+        return `<div class="p-step">
+          <div class="p-circle ${done?'done':cur?'current':''}">${done?'✓':s.n}</div>
+          <div style="flex:1">
+            <div class="p-name" style="color:${done?'var(--muted)':cur?'var(--text)':'var(--muted)'}">${s.label}</div>
+            <div class="p-sub">${s.resp}</div>
+          </div>
+          ${hist?`<div class="p-date">${new Date(hist.fecha).toLocaleDateString('es-AR')}</div>`:''}
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="section-lbl">Información</div>
+    <div class="info-grid">
+      <div class="info-item"><label>Shopping</label><span>${c.shopping||'—'}</span></div>
+      <div class="info-item"><label>Días en estadio</label><span style="color:${d>=t?'var(--red)':d>=t*0.5?'#e09f5c':'#5cb88a'}">${d} días</span></div>
+    </div>
+    <div style="margin-bottom:1rem">
+      <div style="font-size:0.62rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:0.4rem;display:flex;align-items:center;justify-content:space-between">
+        <span>Observaciones</span>
+        <span style="font-size:0.62rem;color:var(--gold);font-weight:400;text-transform:none;letter-spacing:0">✏ editá directo acá</span>
+      </div>
+      <textarea id="obs-inline" data-id="${c.id}" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:0.6rem 0.8rem;color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:0.83rem;resize:vertical;min-height:90px;outline:none;line-height:1.6" placeholder="Escribí observaciones...">${c.obs||''}</textarea>
+      <button class="btn btn-gold btn-sm" id="btn-guardar-obs" data-id="${c.id}" style="margin-top:0.4rem">Guardar observaciones</button>
+    </div>
+
+    <div class="panel-btns">
+      ${c.stage<5?`<button class="btn btn-gold btn-sm" data-action="advance" data-id="${c.id}">Avanzar →</button>`:'<span style="font-size:0.78rem;color:#5cb88a">✓ Proceso completo</span>'}
+      ${c.stage>1?`<button class="btn btn-ghost btn-sm" data-action="back" data-id="${c.id}">← Retroceder</button>`:''}
+      <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${c.id}">✏ Editar</button>
+      <button class="btn btn-ghost btn-sm" data-action="alert" data-id="${c.id}">✉ Alerta</button>
+      <button class="btn btn-red btn-sm" data-action="delete" data-id="${c.id}">🗑 Eliminar</button>
+    </div>
+  `;
+  openPanel();
+}
+
+document.getElementById('panel-content').addEventListener('click', function(e){
+  const btn = e.target.closest('[data-action]');
+  const obsBtn = e.target.closest('#btn-guardar-obs');
+  if(obsBtn){
+    const id=obsBtn.dataset.id;
+    const c=cases.find(x=>x.id===id);
+    if(c){ c.obs=document.getElementById('obs-inline').value; render(); toast('✓ Observaciones guardadas.'); }
+    return;
+  }
+  if(!btn) return;
+  const id=btn.dataset.id, action=btn.dataset.action;
+  if(action==='advance'){ prepMailAdvance(id); }
+  if(action==='back')   { doRetroceder(id); }
+  if(action==='edit')   { openEdit(id); }
+  if(action==='alert')  { prepMailAlert(id); }
+  if(action==='delete') { doDelete(id); }
+});
+
+// ═══════════════════════════════════════════════════
+// CASE ACTIONS
+// ═══════════════════════════════════════════════════
+function doRetroceder(id){
+  const c=cases.find(x=>x.id===id);
+  if(!c||c.stage<=1){ toast('Ya está en el primer estadio.'); return; }
+  if(!confirm(`¿Retroceder "${c.cliente}" al estadio ${c.stage-1}?`)) return;
+  c.stage--; c.stageDate=new Date().toISOString();
+  c.history.push({stage:c.stage, fecha:c.stageDate, nota:`Retrocedió al estadio ${c.stage}`});
+  closePanel(); render(); toast('↩ Caso retrocedido.');
+}
+
+function doDelete(id){
+  const c=cases.find(x=>x.id===id);
+  if(!c) return;
+  if(!confirm(`¿Eliminar definitivamente el caso de "${c.cliente}"?`)) return;
+  cases=cases.filter(x=>x.id!==id);
+  closePanel(); render(); toast('🗑 Caso eliminado.');
+}
+
+// ═══════════════════════════════════════════════════
+// NUEVO CASO
+// ═══════════════════════════════════════════════════
+function doNuevoCaso(){
+  const cliente=document.getElementById('n-cliente').value.trim();
+  if(!cliente){ alert('Ingresá el nombre del cliente.'); return; }
+  const id='RS-'+String(nextNum++).padStart(3,'0');
+  cases.push({
+    id, cliente,
+    shopping:document.getElementById('n-shopping').value,
+    cadena:document.getElementById('n-cadena').value,
+    obs:document.getElementById('n-obs').value,
+    stage:1,
+    ec:document.getElementById('n-ec').value,
+    ecobr:document.getElementById('n-ecobr').value,
+    egal:document.getElementById('n-egal').value,
+    eemp:document.getElementById('n-eemp').value,
+    esis:document.getElementById('n-esis').value,
+    ecomercial:document.getElementById('n-ecomercial').value,
+    stageDate:new Date().toISOString(),
+    history:[{stage:1,fecha:new Date().toISOString(),nota:'Caso iniciado'}]
+  });
+  closeModal('modal-nuevo');
+  ['n-cliente','n-shopping','n-cadena','n-obs','n-ec','n-ecobr','n-egal','n-eemp','n-esis','n-ecomercial'].forEach(x=>document.getElementById(x).value='');
+  render(); toast('✓ Caso creado en estadio 1.');
+}
+
+// ═══════════════════════════════════════════════════
+// EDITAR CASO
+// ═══════════════════════════════════════════════════
+function openEdit(id){
+  const c=cases.find(x=>x.id===id);
+  if(!c) return;
+  document.getElementById('e-id').value=c.id;
+  document.getElementById('e-cliente').value=c.cliente;
+  document.getElementById('e-shopping').value=c.shopping||'';
+  document.getElementById('e-cadena').value=c.cadena||'';
+  document.getElementById('e-obs').value=c.obs||'';
+  document.getElementById('e-ec').value=c.ec||'';
+  document.getElementById('e-ecobr').value=c.ecobr||'';
+  document.getElementById('e-egal').value=c.egal||'';
+  document.getElementById('e-eemp').value=c.eemp||'';
+  document.getElementById('e-esis').value=c.esis||'';
+  document.getElementById('e-ecomercial').value=c.ecomercial||'';
+  closePanel();
+  openModal('modal-editar');
+}
+
+function doEditarCaso(){
+  const id=document.getElementById('e-id').value;
+  const c=cases.find(x=>x.id===id);
+  if(!c) return;
+  c.cliente=document.getElementById('e-cliente').value||c.cliente;
+  c.shopping=document.getElementById('e-shopping').value;
+  c.cadena=document.getElementById('e-cadena').value;
+  c.obs=document.getElementById('e-obs').value;
+  c.ec=document.getElementById('e-ec').value;
+  c.ecobr=document.getElementById('e-ecobr').value;
+  c.egal=document.getElementById('e-egal').value;
+  c.eemp=document.getElementById('e-eemp').value;
+  c.esis=document.getElementById('e-esis').value;
+  c.ecomercial=document.getElementById('e-ecomercial').value;
+  closeModal('modal-editar');
+  render(); toast('✓ Caso actualizado.');
+}
+
+// ═══════════════════════════════════════════════════
+// CONFIG ALERTAS
+// ═══════════════════════════════════════════════════
+function doGuardarAlertas(){
+  cfg.d=[1,2,3,4,5].map(i=>parseInt(document.getElementById('cfg'+i).value)||cfg.d[i-1]);
+  cfg.from=document.getElementById('cfg-from').value;
+  closeModal('modal-alertas');
+  render(); toast('✓ Configuración guardada.');
+}
+
+// ═══════════════════════════════════════════════════
+// MAIL
+// ═══════════════════════════════════════════════════
+function getRecipients(c){
+  return [
+    {label:'Cliente',          key:'ec',       email:c.ec},
+    {label:'Cobranzas',        key:'ecobr',    email:c.ecobr},
+    {label:'Área legal',       key:'egal',     email:c.egal},
+    {label:'Empresario',       key:'eemp',     email:c.eemp},
+    {label:'Sistema',          key:'esis',     email:c.esis},
+    {label:'Comercial a cargo',key:'ecomercial',email:c.ecomercial},
+  ].filter(r=>r.email&&r.email.trim());
+}
+
+function buildSubject(c){
+  return c.cadena || `Rescisión ${c.cliente}${c.shopping?' - '+c.shopping:''}`;
+}
+
+function buildBody(c,adv){
+  const sn=STAGES[c.stage-1].label, d=dSince(c.stageDate);
+  const shopping=c.shopping||'';
+  if(adv&&c.stage<5){
+    const nextName=STAGES[c.stage].label;
+    return `Estimados,\n\nLa rescisión del contrato de ${c.cliente} en ${shopping} avanzó al siguiente estadio:\n\n  Estadio completado : ${c.stage}. ${sn}\n  Nuevo estadio      : ${c.stage+1}. ${nextName}\n\nLes solicito por favor que puedan tomar acción a la mayor brevedad posible.\n\nGracias. Saludos.`;
+  }
+  return `Estimados,\n\nLa rescisión del contrato de ${c.cliente} en ${shopping} se encuentra sin avances desde hace ${d} días, permaneciendo en el siguiente estado:\n\nEstado actual: Pendiente\n${c.stage}. ${sn}\n\nLes solicito por favor que puedan tomar acción a la mayor brevedad posible.\n\nGracias. Saludos.`;
+}
+
+function showMailModal(id, isAdvance){
+  const c=cases.find(x=>x.id===id);
+  mailPending={caseId:id, isAdvance};
+  document.getElementById('mail-preview-text').textContent=buildBody(c,isAdvance);
+  const recs=getRecipients(c);
+  document.getElementById('mail-recipients').innerHTML = recs.length
+    ? recs.map(r=>`<div class="rec-row"><input type="checkbox" id="rc-${r.key}" checked><label for="rc-${r.key}" style="cursor:pointer"><strong>${r.label}</strong> &lt;${r.email}&gt;</label></div>`).join('')
+    : '<p style="color:var(--muted);font-size:0.82rem">No hay emails cargados. Editá el caso para agregarlos.</p>';
+  openModal('modal-mail');
+}
+
+function prepMailAdvance(id){ closePanel(); showMailModal(id,true); }
+function prepMailAlert(id)  { showMailModal(id,false); }
+
+function doAbrirOutlook(){
+  if(!mailPending) return;
+  const {caseId,isAdvance}=mailPending;
+  const c=cases.find(x=>x.id===caseId);
+  const recs=getRecipients(c);
+  const to=recs.filter(r=>{
+    const cb=document.getElementById('rc-'+r.key);
+    return cb&&cb.checked;
+  }).map(r=>r.email).join(';');
+  if(!to){ toast('⚠ Seleccioná al menos un destinatario.'); return; }
+  if(isAdvance&&c.stage<5){
+    c.stage++; c.stageDate=new Date().toISOString();
+    c.history.push({stage:c.stage,fecha:c.stageDate,nota:`Avanzó al estadio ${c.stage}`});
+  }
+  const subj=encodeURIComponent(buildSubject(c));
+  const body=encodeURIComponent(buildBody(c,isAdvance));
+  // Abre Outlook Web directamente en nueva pestaña — funciona siempre desde el navegador
+  const outlookUrl=`https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(to)}&subject=${subj}&body=${body}`;
+  window.open(outlookUrl, '_blank');
+  closeModal('modal-mail');
+  render(); toast('📬 Se abrió Outlook Web con el mail listo.');
+}
+
+// ═══════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════
+let toastTimer;
+function toast(msg){
+  const el=document.getElementById('toast');
+  document.getElementById('toast-text').textContent=msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),3200);
+}
+
+// ═══════════════════════════════════════════════════
+// VIEW TABS
+// ═══════════════════════════════════════════════════
+document.getElementById('tab-kanban').addEventListener('click',function(){
+  this.classList.add('active');
+  document.getElementById('tab-lista').classList.remove('active');
+  document.getElementById('kanban-wrap').classList.remove('hidden');
+  document.getElementById('list-wrap').classList.remove('active');
+});
+document.getElementById('tab-lista').addEventListener('click',function(){
+  this.classList.add('active');
+  document.getElementById('tab-kanban').classList.remove('active');
+  document.getElementById('list-wrap').classList.add('active');
+  document.getElementById('kanban-wrap').classList.add('hidden');
+});
+
+// ═══════════════════════════════════════════════════
+// BUTTON WIRING — all in one place, no inline onclick
+// ═══════════════════════════════════════════════════
+document.getElementById('btn-nuevo').addEventListener('click', ()=> openModal('modal-nuevo'));
+document.getElementById('btn-alertas').addEventListener('click', ()=> openModal('modal-alertas'));
+
+document.getElementById('btn-cancelar-nuevo').addEventListener('click',   ()=> closeModal('modal-nuevo'));
+document.getElementById('btn-guardar-nuevo').addEventListener('click',    doNuevoCaso);
+
+document.getElementById('btn-cancelar-editar').addEventListener('click',  ()=> closeModal('modal-editar'));
+document.getElementById('btn-guardar-editar').addEventListener('click',   doEditarCaso);
+
+document.getElementById('btn-cancelar-alertas').addEventListener('click', ()=> closeModal('modal-alertas'));
+document.getElementById('btn-guardar-alertas').addEventListener('click',  doGuardarAlertas);
+
+document.getElementById('btn-cancelar-mail').addEventListener('click',    ()=> closeModal('modal-mail'));
+document.getElementById('btn-abrir-outlook').addEventListener('click',    doAbrirOutlook);
+
+document.getElementById('panel-close').addEventListener('click',   closePanel);
+document.getElementById('panel-backdrop').addEventListener('click', closePanel);
+
+// Close modals clicking outside the box
+['modal-nuevo','modal-editar','modal-alertas','modal-mail'].forEach(id=>{
+  document.getElementById(id).addEventListener('click', function(e){
+    if(e.target===this) closeModal(id);
+  });
+});
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
